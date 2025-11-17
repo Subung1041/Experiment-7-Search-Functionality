@@ -1,0 +1,76 @@
+<?php
+include 'db_connect.php';
+
+// If a search term is provided
+$search = "";
+$query = "
+    SELECT posts.id, posts.title, posts.content, posts.created_at, users.name AS author
+    FROM posts
+    INNER JOIN users ON posts.author_id = users.id
+";
+
+if (isset($_GET['q']) && !empty($_GET['q'])) {
+    $search = $_GET['q'];
+    $query .= "
+        WHERE posts.title LIKE ? 
+        OR posts.content LIKE ?
+        OR users.name LIKE ?
+    ";
+    $query .= " ORDER BY posts.created_at DESC";
+
+    $stmt = $conn->prepare($query);
+
+    // Add wildcard for partial matching
+    $searchParam = "%$search%";
+
+    $stmt->bind_param("sss", $searchParam, $searchParam, $searchParam);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+} else {
+    $query .= " ORDER BY posts.created_at DESC";
+    $result = $conn->query($query);
+}
+?>
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Search Posts</title>
+    <link rel="stylesheet" href="style.css"> <!-- optional -->
+</head>
+<body>
+
+<div class="container">
+    <h2>Search Blog Posts</h2>
+
+    <!-- Search Bar -->
+    <form method="GET" action="search_posts.php" style="text-align:center;">
+        <input type="text" name="q" placeholder="Search posts..." 
+               value="<?php echo htmlspecialchars($search); ?>"
+               style="padding:10px;width:60%;border-radius:5px;border:1px solid #ccc;">
+        <button type="submit" style="padding:10px 20px;">Search</button>
+    </form>
+
+    <br>
+
+    <?php
+    if ($result->num_rows > 0) {
+        while ($row = $result->fetch_assoc()) {
+            echo "
+            <div class='post'>
+                <h3>{$row['title']}</h3>
+                <p class='meta'>By {$row['author']} | {$row['created_at']}</p>
+                <p>{$row['content']}</p>
+            </div>
+            ";
+        }
+    } else {
+        echo "<p>No posts found.</p>";
+    }
+
+    $conn->close();
+    ?>
+</div>
+
+</body>
+</html>
